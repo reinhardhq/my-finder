@@ -42,7 +42,7 @@ struct FileListView: View {
                     NameCell(
                         item: item,
                         isCut: state.cutItems.contains(item.url),
-                        location: tab.isSearchActive ? SearchLocation.relativeFolder(of: item.url, under: tab.url) : nil
+                        location: tab.isShowingResults ? SearchLocation.relativeFolder(of: item.url, under: tab.url) : nil
                     )
                 }
                 .width(min: 140, ideal: 220)
@@ -118,6 +118,12 @@ struct FileListView: View {
             if let error = tab.loadError {
                 ContentUnavailableView(error, systemImage: "lock.fill")
                     .foregroundStyle(Theme.secondary)
+            } else if let ask = tab.aiAsk {
+                if ask.items.isEmpty, ask.errorMessage == nil {
+                    Text(ask.isRunning ? "AI が探しています…" : "見つかりませんでした")
+                        .font(Theme.ui)
+                        .foregroundStyle(Theme.secondary)
+                }
             } else if tab.isSearchActive {
                 if tab.searchResults.isEmpty {
                     Text(tab.isSearching ? "検索中…" : "見つかりません")
@@ -192,7 +198,7 @@ struct FileListView: View {
             Button("このフォルダのパスをコピー") { state.copyPath(of: [tab.url], style: .full) }
         } else {
             Button("開く") { open(urls) }
-            if tab.isSearchActive, items.count == 1 {
+            if tab.isShowingResults, items.count == 1 {
                 // 検索結果から、その項目のあるフォルダへ移って選択する
                 Button("この項目のあるフォルダを開く") {
                     tab.navigate(to: items[0].url.deletingLastPathComponent(), select: items[0].url)

@@ -241,7 +241,9 @@ struct StatusBarView: View {
         let selected = tab.selectedItems
         let selectedSize = selected.compactMap(\.size).reduce(0, +)
         HStack(spacing: 16) {
-            if tab.isSearchActive {
+            if let ask = tab.aiAsk {
+                Text(ask.isRunning ? "AI が探しています" : "AI が \(ask.items.count) 件挙げました")
+            } else if tab.isSearchActive {
                 Text("\(tab.searchResults.count) 件見つかりました" + (tab.isSearching ? "（検索中）" : ""))
             } else {
                 Text("\(tab.items.count) 項目")

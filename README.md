@@ -6,6 +6,7 @@
 - `~` / `file://` / 引用符付き / シェルのエスケープ付きのパスをそのまま貼れる。ファイルのパスなら親を開いて選択
 - 2 ペイン + ペインごとのタブ（右ペインはタブ列右端のボタンか `⌘\` で閉じて 1 ペインにできる）、Windows 式の切り取り＆貼り付け、反対ペインへのコピー・移動
 - 開いているフォルダとその下を名前で検索（`⌘F`）。ファイル / フォルダの絞り込み付き
+- AI に聞いて探す（`⌘K`）。「先月の請求書の PDF」のように聞くと、Claude Sonnet 5.5 が名前と中身を読んで探し、答えと見つけたファイルを一覧に出す
 
 設計: [docs/design/spec.md](docs/design/spec.md) / テストと計測: [docs/testing.md](docs/testing.md)
 
@@ -29,6 +30,15 @@ open -a MyFinder             # 以後は Launchpad / Spotlight / Dock からも�
 python3 scripts/make-icon.py
 ./scripts/install.sh
 ```
+
+### AI に聞いて探す
+
+検索欄の右の ✨ か `⌘K` で質問欄を開き、Enter で送る。開いているフォルダとその下を探す。
+
+- Claude Code の CLI（`claude -p`）を、サブスクリプションのログインのまま呼ぶ。API キーは使わない（環境変数にあっても渡さない）。先にターミナルで `claude` を起動してログインしておく
+- 使う道具は読み取り専用の Glob / Grep / Read だけ。ユーザー設定のフック・プラグイン・MCP は読み込まない。ファイル名と、読んだファイルの中身は Anthropic に送られる
+- 1 回あたり数秒〜数十秒。途中経過（どんな語で探しているか）が帯に出る。× で止めて一覧に戻る
+- モデルは `claude-sonnet-5-5`、effort は `medium`（`Sources/MyFinderCore/AIFinder.swift` の `ClaudeCLI`）
 
 ### Finder の代わりに使う
 
@@ -57,6 +67,7 @@ python3 scripts/make-icon.py
 | 名前変更 / 新規フォルダ / 複製 / ゴミ箱 | `F2` / `⌘⇧N` / `⌘D` / `⌘⌫` |
 | Quick Look / 隠しファイル | `Space` / `⌘⇧.` |
 | フォルダ内を検索 / 結果へ移る / やめる | `⌘F` / `Enter` / `Esc` |
+| AI に聞いて探す | `⌘K` |
 | ターミナルで開く / Finder で表示 | `⌥⌘T` / `⌥⌘R` |
 
 ## テスト
@@ -64,4 +75,5 @@ python3 scripts/make-icon.py
 ```bash
 swift test                                                   # 機能テスト
 MYFINDER_PERF=1 swift test -c release --filter Performance   # 性能・長時間利用
+MYFINDER_AI=1 swift test --filter ClaudeCLIIntegrationTests  # 実際の claude CLI を呼ぶ（利用枠を使う）
 ```

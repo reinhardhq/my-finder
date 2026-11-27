@@ -95,6 +95,8 @@ struct FinderCommands: Commands {
         CommandGroup(replacing: .textEditing) {
             Button("このフォルダ内を検索") { ui.requestSearchFocus(pane: state.activePaneIndex) }
                 .keyboardShortcut("f")
+            Button("AI に聞いて探す") { ui.requestAIAsk(pane: state.activePaneIndex) }
+                .keyboardShortcut("k")
         }
 
         CommandMenu("移動") {

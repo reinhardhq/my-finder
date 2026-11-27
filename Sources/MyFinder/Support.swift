@@ -34,6 +34,7 @@ final class UIModel {
     var pathEditRequest: (pane: Int, nonce: Int)?
     var focusTableRequest: (pane: Int, nonce: Int)?
     var searchFocusRequest: (pane: Int, nonce: Int)?
+    var aiAskRequest: (pane: Int, nonce: Int)?
     /// ペインごとのパス編集状態
     let editors = [PathEditor(), PathEditor()]
     var renameTarget: URL?
@@ -54,6 +55,11 @@ final class UIModel {
     func requestSearchFocus(pane: Int) {
         nonce += 1
         searchFocusRequest = (pane, nonce)
+    }
+
+    func requestAIAsk(pane: Int) {
+        nonce += 1
+        aiAskRequest = (pane, nonce)
     }
 
     func beginRename(_ url: URL) {

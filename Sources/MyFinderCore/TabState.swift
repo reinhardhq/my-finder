@@ -29,6 +29,9 @@ public final class TabState: Identifiable {
     /// 調べた項目の数
     public private(set) var searchScanned = 0
 
+    /// AI への問い合わせ（nil なら使っていない）。結果は一覧に出す
+    public private(set) var aiAsk: AIAsk?
+
     @ObservationIgnored private var allItems: [FileItem] = []
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var currentLoad: Task<Void, Never>?
@@ -36,6 +39,7 @@ public final class TabState: Identifiable {
     @ObservationIgnored private var watcher: DirectoryWatcher?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var searchGeneration = 0
+    @ObservationIgnored private var aiTask: Task<Void, Never>?
     @ObservationIgnored public private(set) var isActive = false
     /// 移動のたびに呼ばれる（最近の場所の記録用）
     @ObservationIgnored public var onNavigate: ((URL) -> Void)?
@@ -54,8 +58,14 @@ public final class TabState: Identifiable {
 
     public var isSearchActive: Bool { searchQuery != nil }
 
-    /// 一覧に出す項目（検索中は検索結果）
-    public var displayedItems: [FileItem] { isSearchActive ? searchResults : items }
+    /// 検索か AI の結果を一覧に出しているか（置き場所の列などを出す）
+    public var isShowingResults: Bool { isSearchActive || aiAsk != nil }
+
+    /// 一覧に出す項目（AI に聞いている間はその結果、検索中は検索結果）
+    public var displayedItems: [FileItem] {
+        if let aiAsk { return aiAsk.items }
+        return isSearchActive ? searchResults : items
+    }
 
     /// 選択中の項目。末尾 `/` などの表記揺れがあってもパスで突き合わせる
     public var selectedItems: [FileItem] {
@@ -80,6 +90,7 @@ public final class TabState: Identifiable {
     public func navigate(to newURL: URL, selecting files: [URL]) -> Task<Void, Never> {
         let target = newURL.asDirectory
         clearSearch()
+        clearAI()
         if target.path != url.path {
             history.push(url)
             url = target
@@ -115,6 +126,7 @@ public final class TabState: Identifiable {
 
     private func jump(to target: URL) -> Task<Void, Never> {
         clearSearch()
+        clearAI()
         let previous = url
         url = target
         updateSelection([])
@@ -222,6 +234,7 @@ public final class TabState: Identifiable {
         allItems = FileSorter.sorted(allItems, by: order)
         rebuildVisible()
         if isSearchActive { searchResults = FileSorter.sorted(searchResults, by: order) }
+        if let aiAsk { aiAsk.items = FileSorter.sorted(aiAsk.items, by: order) }
     }
 
     public func setShowHidden(_ value: Bool) {
@@ -246,6 +259,7 @@ public final class TabState: Identifiable {
             clearSearch()
             return nil
         }
+        clearAI()
         searchTask?.cancel()
         searchGeneration += 1
         let gen = searchGeneration
@@ -301,8 +315,88 @@ public final class TabState: Identifiable {
         updateSelection(Set(selectedItems.map(\.url)))
     }
 
+    // MARK: - AI に聞く
+
+    /// 開いているフォルダの下を AI に探してもらう。名前の検索はやめる。空の質問なら何もしない
+    @discardableResult
+    public func askAI(_ question: String, using finder: any AIFinding) -> Task<Void, Never>? {
+        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        clearSearch()
+        clearAI()
+        let folder = url
+        let ask = AIAsk(question: text, folder: folder)
+        aiAsk = ask
+        updateSelection([])
+        let stream = finder.ask(text, in: folder)
+        let task = Task { [weak self] in
+            for await event in stream {
+                // やめた・次の質問をした後に届いたものは捨てる
+                guard let self, self.aiAsk === ask else { return }
+                switch event {
+                case .step(let step):
+                    ask.steps.append(step)
+                case .finished(let answer, let paths):
+                    ask.answer = answer
+                    let found = await Self.loadAIItems(paths, in: folder)
+                    guard self.aiAsk === ask else { return }
+                    ask.items = found.items
+                    ask.missing = found.missing
+                    ask.isRunning = false
+                case .failed(let message):
+                    ask.errorMessage = message
+                    ask.isRunning = false
+                }
+            }
+            if self?.aiAsk === ask, ask.isRunning {
+                ask.isRunning = false
+                if ask.answer == nil, ask.errorMessage == nil, !Task.isCancelled {
+                    ask.errorMessage = "AI から結果が返りませんでした"
+                }
+            }
+        }
+        aiTask = task
+        return task
+    }
+
+    /// AI の結果をやめて通常の一覧に戻す（処理中なら止める）
+    public func clearAI() {
+        guard aiAsk != nil || aiTask != nil else { return }
+        aiTask?.cancel()
+        aiTask = nil
+        aiAsk = nil
+        updateSelection(Set(selectedItems.map(\.url)))
+    }
+
+    /// AI が挙げたパスを項目にする。重複と存在しないものは除き、挙げた順を保つ
+    nonisolated static func loadAIItems(_ paths: [String], in folder: URL) async -> (items: [FileItem], missing: [String]) {
+        await Task.detached(priority: .userInitiated) {
+            let fm = FileManager.default
+            var seen = Set<String>()
+            var items: [FileItem] = []
+            var missing: [String] = []
+            for raw in paths {
+                let url = resolveAIPath(raw, in: folder)
+                guard seen.insert(url.path).inserted else { continue }
+                guard fm.fileExists(atPath: url.path) else {
+                    missing.append(raw)
+                    continue
+                }
+                items.append(DirectoryLoader.item(at: url, in: url.deletingLastPathComponent(), fileManager: fm))
+            }
+            return (items, missing)
+        }.value
+    }
+
     /// 名前の変更や削除で消えた結果を外す（読み直しのたびに呼ぶ。結果は上限があるので軽い）
     private func pruneSearchResults() {
+        if let aiAsk, !aiAsk.items.isEmpty {
+            let alive = aiAsk.items.filter { FileManager.default.fileExists(atPath: $0.url.path) }
+            if alive.count != aiAsk.items.count {
+                aiAsk.items = alive
+                updateSelection(Set(selectedItems.map(\.url)))
+            }
+        }
         guard isSearchActive, !searchResults.isEmpty else { return }
         let alive = searchResults.filter { FileManager.default.fileExists(atPath: $0.url.path) }
         if alive.count != searchResults.count {
@@ -331,6 +425,7 @@ public final class TabState: Identifiable {
     /// タブを閉じるときに呼ぶ
     public func close() {
         searchTask?.cancel()
+        aiTask?.cancel()
         watcher?.stop()
         watcher = nil
         isActive = false

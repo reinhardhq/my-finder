@@ -62,6 +62,7 @@ Windows エクスプローラーのアドレスバー体験を基準にする。
 - Quick Look: `Space`
 - パスをコピー: `⌘⌥C`（選択項目のフルパス。複数選択は改行区切り）
 - 外部で開く: ターミナルで開く、Finder で表示、既定アプリで開く
+- AI に聞いて探す（`⌘K` / 検索欄の右の ✨）: 開いているフォルダを作業フォルダにして Claude Code の CLI を `claude -p --model claude-sonnet-5-5 --effort medium --tools Glob,Grep,Read --permission-mode dontAsk --setting-sources "" --strict-mcp-config --no-session-persistence --output-format stream-json --verbose --json-schema …` で呼ぶ。質問は標準入力で渡す（引数にすると値を複数とるオプションに吸い込まれうる）。`ANTHROPIC_API_KEY` などは子プロセスに渡さず、サブスクリプションのログインを使う。`--bare` は keychain を読まずログインが使えないので使わない。出力の `tool_use` を途中経過として帯に出し、`structured_output` の `{answer, files[{path, reason}]}` を答えと結果の一覧にする（挙げた順、重複と存在しないものは除く。存在しないものは件数を出す）。結果の一覧は検索と同じく置き場所の列と「この項目のあるフォルダを開く」を持ち、移動・名前の検索・× でやめる
 - Finder の代わり: アプリのメニューから、全体設定 `NSFileViewer` を MyFinder にできる（他のアプリの「Finder で表示」・`open -R` を受ける）。受け取った場所はフォルダならそれを、ファイル・パッケージなら親を開いて選ぶ。作業中のペインにタブを足し、同じ場所のタブがあればそれを使う。MyFinder 自身の「Finder で表示」はアプリ単位の設定を空にして本物の Finder に送る（`com.apple.finder` と書くと Finder に「開く」として届き、ファイルが既定のアプリで開いてしまうため）。フォルダを開く既定のアプリ（public.folder）は macOS 26 では変更できない（`NSWorkspace.setDefaultApplication` / `LSSetDefaultRoleHandlerForContentType` とも -50）
 - サイドバー: お気に入り（ドラッグで追加 / 並べ替え）、場所（ボリューム・取り出し）、最近（訪問履歴）
 - ステータスバー: 項目数、選択数と合計サイズ、空き容量

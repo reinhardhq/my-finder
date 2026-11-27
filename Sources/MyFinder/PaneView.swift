@@ -27,10 +27,15 @@ struct PaneView: View {
                 CopyPathButton(url: tab.url)
                 SearchField(tab: tab, paneIndex: index)
                     .id(tab.id)
+                AIAskButton(tab: tab, paneIndex: index)
+                    .id(tab.id)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            if tab.isSearchActive {
+            if let ask = tab.aiAsk {
+                Rectangle().fill(Theme.divider).frame(height: 1)
+                AIStatusPanel(tab: tab, ask: ask, paneIndex: index)
+            } else if tab.isSearchActive {
                 Rectangle().fill(Theme.divider).frame(height: 1)
                 SearchStatusBar(tab: tab, paneIndex: index)
             }
