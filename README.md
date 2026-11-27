@@ -30,6 +30,15 @@ python3 scripts/make-icon.py
 ./scripts/install.sh
 ```
 
+### Finder の代わりに使う
+
+アプリのメニュー（MyFinder）→「他のアプリの「Finder で表示」を MyFinder で開く」を選ぶと、他のアプリの「Finder で表示」や `open -R` が MyFinder に届く。フォルダならそれを、ファイルなら親フォルダを開いて選んだ状態にする（作業中のペインに新しいタブを足し、同じ場所のタブがあればそれを使う）。同じメニューの「「Finder で表示」を Finder に戻す」で元に戻る。
+
+- 中身は全体設定の `NSFileViewer` を書き換えるだけ。手で戻すなら `defaults delete -g NSFileViewer`
+- フォルダを開く既定のアプリは macOS 26 では Finder から変えられない（API が拒否する）ため、`open ~/Downloads`・Dock・デスクトップ・Finder のウィンドウ内の操作は Finder のまま
+- MyFinder 自身の「Finder で表示」（`⌥⌘R`）は、有効にしていても本物の Finder で表示する
+- Finder の右クリック「このアプリケーションで開く」にも MyFinder が出る
+
 前回のタブ・お気に入り・最近の場所は `~/Library/Application Support/my-finder/session.json` に保存される。`MYFINDER_FRESH=1` を付けて起動すると保存内容を読まずに始め、終了しても書き換えない（試し用）。
 
 ## 主なショートカット

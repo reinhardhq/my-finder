@@ -32,6 +32,16 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>CFBundleDevelopmentRegion</key><string>ja</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <!-- フォルダを開けるアプリとして登録する（Finder の右クリック「このアプリケーションで開く」に出る。Alternate なので既定にはならない） -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Folder</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key><array><string>public.folder</string></array>
+    </dict>
+  </array>
 </dict>
 </plist>
 PLIST

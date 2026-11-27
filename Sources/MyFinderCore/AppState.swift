@@ -175,6 +175,37 @@ public final class AppState {
         activePane.newTab(at: url ?? activeTab.url, showHidden: showHidden)
     }
 
+    /// 他のアプリから渡された場所を開く（既定のフォルダ表示アプリにした時の「開く」「Finder で表示」）。
+    /// フォルダはその中を、ファイルやパッケージ（.app など）は親フォルダを開いてそれを選ぶ。
+    /// 開く先ごとに作業中のペインでタブを 1 つ使い、同じ場所を出しているタブがあればそれを使う
+    @discardableResult
+    public func openExternal(_ urls: [URL]) -> [Task<Void, Never>] {
+        var groups: [(directory: URL, files: [URL])] = []
+        for raw in urls where raw.isFileURL {
+            let url = raw.standardizedFileURL
+            guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) else { continue }
+            let isFolder = values.isDirectory == true && values.isPackage != true
+            let directory = isFolder ? url.asDirectory : url.deletingLastPathComponent().asDirectory
+            let files = isFolder ? [] : [url]
+            if let i = groups.firstIndex(where: { $0.directory.path == directory.path }) {
+                groups[i].files += files
+            } else {
+                groups.append((directory, files))
+            }
+        }
+        let pane = activePane
+        return groups.map { group in
+            let tab: TabState
+            if let existing = pane.tabs.first(where: { $0.url.path == group.directory.path }) {
+                pane.select(existing.id)
+                tab = existing
+            } else {
+                tab = pane.newTab(at: group.directory, showHidden: showHidden)
+            }
+            return tab.navigate(to: group.directory, selecting: group.files)
+        }
+    }
+
     public func closeActiveTab() {
         activePane.close(activePane.activeTabID)
     }

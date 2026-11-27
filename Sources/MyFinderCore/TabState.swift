@@ -32,7 +32,7 @@ public final class TabState: Identifiable {
     @ObservationIgnored private var allItems: [FileItem] = []
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var currentLoad: Task<Void, Never>?
-    @ObservationIgnored private var pendingSelection: URL?
+    @ObservationIgnored private var pendingSelection: [URL] = []
     @ObservationIgnored private var watcher: DirectoryWatcher?
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var searchGeneration = 0
@@ -72,6 +72,12 @@ public final class TabState: Identifiable {
 
     @discardableResult
     public func navigate(to newURL: URL, select file: URL? = nil) -> Task<Void, Never> {
+        navigate(to: newURL, selecting: file.map { [$0] } ?? [])
+    }
+
+    /// 移動して、読み込み後に files を選択する（同じ場所なら読み直して選び直す）
+    @discardableResult
+    public func navigate(to newURL: URL, selecting files: [URL]) -> Task<Void, Never> {
         let target = newURL.asDirectory
         clearSearch()
         if target.path != url.path {
@@ -81,7 +87,7 @@ public final class TabState: Identifiable {
             items = []
             allItems = []
         }
-        pendingSelection = file?.standardizedFileURL
+        pendingSelection = files.map(\.standardizedFileURL)
         onNavigate?(target)
         if isActive { watcher?.watch(target) }
         return reload()
@@ -114,7 +120,7 @@ public final class TabState: Identifiable {
         updateSelection([])
         items = []
         allItems = []
-        pendingSelection = previous.deletingLastPathComponent().path == target.path ? previous : nil
+        pendingSelection = previous.deletingLastPathComponent().path == target.path ? [previous] : []
         onNavigate?(target)
         if isActive { watcher?.watch(target) }
         return reload()
@@ -171,11 +177,13 @@ public final class TabState: Identifiable {
             items = []
             loadError = Self.describe(error)
         }
-        if let target = pendingSelection {
-            pendingSelection = nil
-            if let item = items.first(where: { $0.url.path == target.path }) {
-                selection = [item.url]
-                revealTarget = item.url
+        if !pendingSelection.isEmpty {
+            let targets = Set(pendingSelection.map(\.path))
+            pendingSelection = []
+            let found = items.filter { targets.contains($0.url.path) }
+            if !found.isEmpty {
+                selection = Set(found.map(\.url))
+                revealTarget = found.first?.url
             }
         } else {
             // 消えた項目は選択から外し、残りは項目の URL 表記にそろえる

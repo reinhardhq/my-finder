@@ -8,7 +8,21 @@ struct FinderCommands: Commands {
 
     private var tab: TabState { state.activeTab }
 
+    private func setDefaultFileViewer(_ enabled: Bool) {
+        DefaultFileViewer.setEnabled(enabled)
+        ui.isDefaultFileViewer = DefaultFileViewer.isEnabled
+    }
+
     var body: some Commands {
+        CommandGroup(after: .appSettings) {
+            if ui.isDefaultFileViewer {
+                Button("「Finder で表示」を Finder に戻す") { setDefaultFileViewer(false) }
+            } else {
+                Button("他のアプリの「Finder で表示」を MyFinder で開く") { setDefaultFileViewer(true) }
+                    .disabled(!DefaultFileViewer.isAvailable)
+            }
+        }
+
         CommandGroup(replacing: .newItem) {
             Button("新規タブ") { state.newTab() }
                 .keyboardShortcut("t")

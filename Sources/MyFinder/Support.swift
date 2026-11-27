@@ -37,6 +37,8 @@ final class UIModel {
     /// ペインごとのパス編集状態
     let editors = [PathEditor(), PathEditor()]
     var renameTarget: URL?
+    /// Finder の代わりにフォルダを開く既定のアプリになっているか
+    var isDefaultFileViewer = false
     private var nonce = 0
 
     func requestPathEdit(pane: Int) {

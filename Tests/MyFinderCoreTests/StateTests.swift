@@ -200,6 +200,41 @@ struct AppStateTests {
         #expect(s.favorites.map(\.lastPathComponent).contains("Desktop"))
     }
 
+    @Test func 他のアプリから渡されたフォルダは新しいタブで開き_同じ場所なら使い回す() async {
+        let s = await makeState()
+        let pane = s.activePane
+        let before = pane.tabs.count
+        for t in s.openExternal([tmp.url.appendingPathComponent("Projects/my-finder")]) { await t.value }
+        #expect(pane.tabs.count == before + 1)
+        #expect(s.activeTab.url.path == tmp.url.appendingPathComponent("Projects/my-finder").path)
+        #expect(s.activeTab.selection.isEmpty)
+        // 別のタブに移ってから同じ場所を渡しても、タブは増やさずそのタブに戻る
+        pane.selectPrevious()
+        for t in s.openExternal([tmp.url.appendingPathComponent("Projects/my-finder/")]) { await t.value }
+        #expect(pane.tabs.count == before + 1)
+        #expect(s.activeTab.url.lastPathComponent == "my-finder")
+    }
+
+    @Test func 他のアプリから渡されたファイルは親を開いて選ぶ() async {
+        let s = await makeState()
+        tmp.file("Projects/my-finder/Package.swift")
+        tmp.file("Projects/Tool.app/Contents/Info.plist")
+        let dir = tmp.url.appendingPathComponent("Projects/my-finder")
+        let files = [dir.appendingPathComponent("README.md"), dir.appendingPathComponent("Package.swift")]
+        let before = s.activePane.tabs.count
+        // 同じフォルダのファイルはまとめて 1 つのタブで選ぶ。存在しないものは無視する
+        let tasks = s.openExternal(files + [dir.appendingPathComponent("missing.txt")])
+        #expect(tasks.count == 1)
+        for t in tasks { await t.value }
+        #expect(s.activePane.tabs.count == before + 1)
+        #expect(s.activeTab.url.path == dir.path)
+        #expect(Set(s.activeTab.selectedItems.map(\.name)) == ["README.md", "Package.swift"])
+        // アプリなどのパッケージは中に入らず、親で選ぶ
+        for t in s.openExternal([tmp.url.appendingPathComponent("Projects/Tool.app")]) { await t.value }
+        #expect(s.activeTab.url.lastPathComponent == "Projects")
+        #expect(s.activeTab.selectedItems.map(\.name) == ["Tool.app"])
+    }
+
     @Test func パスバーで移動() async {
         let s = await makeState()
         #expect(s.go(toInput: "~/Projects/my-finder"))
