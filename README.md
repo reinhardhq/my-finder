@@ -10,6 +10,26 @@
 
 設計: [docs/design/spec.md](docs/design/spec.md) / テストと計測: [docs/testing.md](docs/testing.md)
 
+## スクリーンショット
+
+2 ペイン + ペインごとのタブ。パスバーはルートからのフルパス（入りきらない時は左端の `«` で上の階層を選べる）
+
+![2 ペインとタブ](docs/images/dual-pane.png)
+
+`⌘L` でフルパスを編集。`Tab` で補完、`Enter` で移動
+
+![パス入力と補完候補](docs/images/path-input.png)
+
+`⌘F` で開いているフォルダの下を名前で検索。見つけた項目の置き場所も出る
+
+![フォルダ内の検索](docs/images/search.png)
+
+`⌘K` で AI に聞いて探す。答えと根拠、見つけたファイルを一覧に出す
+
+![AI に聞いて探す](docs/images/ai-search.png)
+
+画像はデモ用の架空のフォルダ（`/Users/Shared/my-finder-demo`）で撮影した。
+
 ## ビルドと起動
 
 ```bash

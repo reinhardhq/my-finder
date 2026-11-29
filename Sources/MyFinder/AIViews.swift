@@ -124,6 +124,7 @@ struct AIStatusPanel: View {
     let ask: AIAsk
     let paneIndex: Int
     @Environment(UIModel.self) private var ui
+    @State private var answerHeight: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -166,13 +167,16 @@ struct AIStatusPanel: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let answer = ask.answer, !answer.isEmpty {
-                // 短い答えはそのまま、長い答えは高さを抑えてスクロール
-                ViewThatFits(in: .vertical) {
+                // 答えの高さに合わせ、長いときだけ 130pt で止めてスクロールさせる
+                ScrollView {
                     answerText(answer)
-                    ScrollView { answerText(answer) }
-                        .frame(height: 130)
+                        .background(GeometryReader { geo in
+                            Color.clear.preference(key: AnswerHeightKey.self, value: geo.size.height)
+                        })
                 }
-                .frame(maxHeight: 130)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(max(answerHeight, 16), 130))
+                .onPreferenceChange(AnswerHeightKey.self) { answerHeight = $0 }
             }
             if !ask.isRunning, !ask.missing.isEmpty {
                 Text("AI が挙げたが見つからなかったもの: \(ask.missing.count) 件")
@@ -208,4 +212,9 @@ struct AIStatusPanel: View {
         }
         return ""
     }
+}
+
+private struct AnswerHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
